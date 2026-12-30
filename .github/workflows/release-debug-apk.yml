@@ -93,9 +93,12 @@ jobs:
           apk="$(ls android/app/build/outputs/apk/debug/*.apk)"
           gh release create "$RELEASE_TAG" \
             --title "Debug build – ${{ github.run_id }}" \
-            --notes "Debug-signed APK built from commit \`${GITHUB_SHA::8}\` on branch \`${GITHUB_REF_NAME}\`.
+            --notes "$(cat <<'EOF'
+Debug-signed APK built from commit `${GITHUB_SHA::8}` on branch `${GITHUB_REF_NAME}`.
 
-Uninstall any existing Artefact app before installing this one — a debug-signed APK cannot update a release-signed install." \
+Uninstall any existing Artefact app before installing this one — a debug-signed APK cannot update a release-signed install.
+EOF
+)" \
             --prerelease \
             "$apk"
           echo "Release created: $RELEASE_TAG" >>"$GITHUB_STEP_SUMMARY"
