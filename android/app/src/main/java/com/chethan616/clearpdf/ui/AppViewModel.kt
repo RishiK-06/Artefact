@@ -40,6 +40,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.chethan616.clearpdf.ArtefactApplication
 import com.chethan616.clearpdf.MainActivity
+import com.chethan616.clearpdf.UpdateChecker
+import com.chethan616.clearpdf.UpdateInfo
 import com.chethan616.clearpdf.WindowActivity
 import com.chethan616.clearpdf.R
 import com.chethan616.clearpdf.plural
@@ -4287,6 +4289,20 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** The app's version, as the About page shows it. */
     val appVersion: String = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
+
+    /** Update info from GitHub, if a newer release is available. Set by [checkForUpdates]. */
+    var updateInfo by mutableStateOf<UpdateInfo?>(null)
+        private set
+
+    /** Ask GitHub whether a newer release exists. Called once when the app starts. */
+    fun checkForUpdates() = viewModelScope.launch {
+        updateInfo = UpdateChecker.checkForUpdate(application)
+    }
+
+    /** Clears the pending update dialog after the user dismisses or acts on it. */
+    fun dismissUpdate() {
+        updateInfo = null
+    }
 
     /** Look for the PDFs on the phone (at most every half minute unless [force]d). */
     fun scanLocal(force: Boolean = false) {

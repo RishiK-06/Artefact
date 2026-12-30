@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.chethan616.clearpdf.R
+import com.chethan616.clearpdf.UpdateInfo
 import com.chethan616.clearpdf.ui.desk.FilesScreen
 import com.chethan616.clearpdf.ui.desk.SettingsScreen
 import com.chethan616.clearpdf.ui.desk.ToolCatalog
@@ -505,6 +507,20 @@ private fun <T : Any> Reveal(value: T?, state: RevealState, content: @Composable
 @Composable
 private fun Dialogs(vm: AppViewModel) {
     val c = clear
+    val uri = LocalUriHandler.current
+    // a newer release on GitHub: offer to open its download page
+    vm.updateInfo?.let { update ->
+        GlassDialog(
+            onDismiss = { vm.dismissUpdate() }, title = stringResource(R.string.update_available),
+            icon = LucideIcons.Info, accent = Candy.Sky,
+            confirm = stringResource(R.string.update_install), onConfirm = {
+                vm.dismissUpdate()
+                uri.openUri(update.downloadUrl)
+            }, dismiss = stringResource(R.string.update_later),
+        ) {
+            Text(stringResource(R.string.update_available_body, update.latestVersion), style = ClearType.Body, color = c.inkSoft)
+        }
+    }
     vm.passwordRequest?.let { PasswordDialog(vm, it) }
     vm.idImport?.let { IdPasswordDialog(vm, it) }
     vm.signFieldChoice?.let { (d, w) -> SignFieldChoiceDialog(vm, d, w) }

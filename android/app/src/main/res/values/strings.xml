@@ -227,6 +227,12 @@
     <!-- Keep the licence names (MIT, Apache-2.0) and the trademark notice -->
     <string name="home_legal_notice">Artefact is built on the Rust engine of PdfCraft by storytold, and on PdfCraft for Android by the ArtCraft Team. MIT OR Apache-2.0. Artefact is not affiliated with Adobe; Acrobat is a trademark of Adobe Inc.</string>
 
+    <!-- Update check (GitHub releases) -->
+    <string name="update_available">Update available</string>
+    <string name="update_available_body">Artefact %1$s is ready. Install it now?</string>
+    <string name="update_install">Install update</string>
+    <string name="update_later">Later</string>
+
     <!-- Tool screens: Compress PDF -->
     <string name="tools_compress_action">Compress</string>
     <string name="tools_compression_level">Compression level:</string>

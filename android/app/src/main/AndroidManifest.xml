@@ -14,10 +14,12 @@
         </intent>
     </queries>
 
-    <!-- No network permission, ever: Artefact works wholly on the device.
-
-         No storage permission: files come through the system's pickers (On this device lists the
+    <!-- No storage permission: files come through the system's pickers (On this device lists the
          folders the user picks), and what the app saves goes to Downloads through the media store -->
+
+    <!-- Internet: only used to check GitHub for a newer release at app start (Settings ▸ About
+         shows the current version). Nothing else reaches the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- A library with no target SDK in its manifest (com.kyant.shapes) makes the build add these
          three on its own, as it does for apps written before Android 1.6. Artefact uses none of

@@ -139,6 +139,8 @@ open class MainActivity : ComponentActivity() {
         collectRequests()
         if (savedInstanceState == null) vm.offerCrashReport(this)
         GlassSettings.load(this)
+        // check GitHub for a newer release on every app start
+        vm.checkForUpdates()
         setContent {
             if (this is WindowActivity) {
                 val name = vm.document?.info?.name
