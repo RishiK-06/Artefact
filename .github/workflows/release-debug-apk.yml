@@ -1,0 +1,101 @@
+# Builds a debug APK on every push and publishes it to a GitHub Release so you can
+# download it straight from the Releases page.
+#
+# This is a debug build (signed with the debug key): it will not update an app installed
+# from the Play Store or a GitHub release. Uninstall the current app first, then install
+# this one. INTERNET is allowed because your update checker needs it.
+name: Build and release debug APK
+
+on:
+  push:
+    branches: ['*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-debug-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build-and-release:
+    name: Build debug APK and release it
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The Gradle the project pins (gradle-wrapper.properties: version and checksum).
+      - name: Install Gradle
+        run: |
+          props=android/gradle/wrapper/gradle-wrapper.properties
+          version="$(sed -n 's/^distributionUrl=.*gradle-\([0-9.]*\)-bin\.zip$/\1/p' "$props")"
+          sum="$(sed -n 's/^distributionSha256Sum=//p' "$props")"
+          if [ -z "$version" ] || [ -z "$sum" ]; then
+            echo "::error::gradle-wrapper.properties names no Gradle version and checksum"
+            exit 1
+          fi
+          zip="$RUNNER_TEMP/gradle-$version-bin.zip"
+          curl -fsSL --retry 4 -o "$zip" "https://github.com/gradle/gradle-distributions/releases/download/v$version/gradle-$version-bin.zip" || curl -fsSL --retry 4 -o "$zip" "https://services.gradle.org/distributions/gradle-$version-bin.zip"
+          echo "$sum  $zip" | sha256sum -c -
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-$version/bin" >>"$GITHUB_PATH"
+          "$RUNNER_TEMP/gradle-$version/bin/gradle" --version | sed -n 's/^Gradle //p'
+
+      # the Rust release and targets rust-toolchain.toml names
+      - name: Install Rust
+        working-directory: engine
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-debug-apk-android
+          workspaces: engine -> target
+
+      - name: Install cargo-ndk and the Android NDK
+        run: |
+          cargo install cargo-ndk --version 4.1.2 --locked
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" >/dev/null
+
+      # one ABI is enough for your phone: arm64-v8a runs on current 64-bit Android devices
+      - name: Fetch Gradle plugins
+        working-directory: android
+        run: |
+          for i in 1 2 3 4; do
+            gradle help --no-daemon --no-configuration-cache -q && exit 0
+            echo "Gradle plugin fetch failed (try $i of 4), trying again"
+            sleep $((i * 20))
+          done
+          exit 1
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle assembleDebug -Partefact.abis=arm64-v8a --no-daemon --no-configuration-cache
+
+      # tag each build uniquely so every run gets its own release
+      - name: Set release tag
+        run: echo "RELEASE_TAG=debug-build-${{ github.run_id }}" >>"$GITHUB_ENV"
+
+      - name: Create GitHub Release and upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          apk="$(ls android/app/build/outputs/apk/debug/*.apk)"
+          gh release create "$RELEASE_TAG" \
+            --title "Debug build – ${{ github.run_id }}" \
+            --notes "Debug-signed APK built from commit \`${GITHUB_SHA::8}\` on branch \`${GITHUB_REF_NAME}\`.
+
+Uninstall any existing Artefact app before installing this one — a debug-signed APK cannot update a release-signed install." \
+            --prerelease \
+            "$apk"
+          echo "Release created: $RELEASE_TAG" >>"$GITHUB_STEP_SUMMARY"
